@@ -35,8 +35,8 @@ export async function POST(req: Request) {
 
     const { email, role } = parsed.data;
 
-    // 2. Anti-enumeration: check if email already has an account.
-    //    We return generic success to prevent revealing which emails are registered.
+    // 2. Explicit duplicate-email check: prevent advancing to OTP verification
+    //    when an account with this email already exists.
     const existingUser = await db
       .select({ id: users.id })
       .from(users)
@@ -44,11 +44,10 @@ export async function POST(req: Request) {
       .limit(1);
 
     if (existingUser.length > 0) {
-      // Return a convincing success response to prevent email enumeration.
-      return NextResponse.json({
-        success: true,
-        message: 'If this email is not already registered, a verification code has been sent.',
-      });
+      return NextResponse.json(
+        { error: 'An account with this email address is already registered. Please log in instead.' },
+        { status: 409 }
+      );
     }
 
     // 3. Resend rate limiting — check existing unverified OTP for this email

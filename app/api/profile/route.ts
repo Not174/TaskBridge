@@ -91,7 +91,9 @@ export async function PATCH(req: Request) {
 
     // Build update parameters dynamically
     const updateFields: any = {};
-    if (name !== undefined) updateFields.name = name;
+    if (name !== undefined) {
+      updateFields.name = typeof name === 'string' ? (name.trim() || null) : name;
+    }
     if (email !== undefined) updateFields.email = email === '' ? null : email;
     if (location !== undefined) updateFields.location = location;
     if (additionalPhone !== undefined) updateFields.additionalPhone = additionalPhone;
