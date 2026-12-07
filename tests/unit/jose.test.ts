@@ -33,10 +33,13 @@ describe('JWT helpers (jose)', () => {
     expect(payload).toBeNull();
   });
 
-  it('throws when JWT_SECRET is missing during signing', async () => {
+  it('uses dev fallback secret when JWT_SECRET is missing during signing', async () => {
     delete process.env.JWT_SECRET;
-    await expect(signJWT({ id: 'PO12345' }, '15m')).rejects.toThrow(
-      'JWT_SECRET environment variable is not defined'
-    );
+    const token = await signJWT({ id: 'PO12345' }, '15m');
+    expect(typeof token).toBe('string');
+
+    const payload = await verifyJWT(token);
+    expect(payload).not.toBeNull();
+    expect(payload?.id).toBe('PO12345');
   });
 });
