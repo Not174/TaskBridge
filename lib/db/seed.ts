@@ -159,7 +159,7 @@ async function seed() {
 
     // Task 4: Completed Demo Task (Poster: 01572906305, Seeker: 01754553400)
     await db.insert(tasks).values({
-      id: '#DEMO1',
+      id: 'TDEMO1',
       posterId: demoPosterUser.id,
       seekerId: demoSeekerUser.id,
       title: 'Office IT Setup & Networking',

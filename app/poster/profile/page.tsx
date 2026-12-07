@@ -1,15 +1,15 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState, useEffect, useRef } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { User, Camera, Loader2, Save, Briefcase, CheckCircle, Clock, Navigation, MapPin } from 'lucide-react';
+import { User, Camera, Loader2, Save, Briefcase, CheckCircle, Clock, Navigation, MapPin, AlertCircle } from 'lucide-react';
 import TrackingMap from '@/components/TrackingMap';
 
 const profileSchema = z.object({
-  name: z.string().min(2, { message: 'Name must be at least 2 characters long.' }).nullable().or(z.string().length(0)),
+  name: z.string().trim().min(2, { message: 'Full name is required (at least 2 characters).' }),
   email: z.string().email({ message: 'Invalid email address format.' }).nullable().or(z.string().length(0)),
   location: z.string().nullable().or(z.string().length(0)),
   additionalPhone: z.string().nullable().or(z.string().length(0)),
@@ -17,11 +17,14 @@ const profileSchema = z.object({
 
 type ProfileInputs = z.infer<typeof profileSchema>;
 
-export default function PosterProfilePage() {
+function PosterProfileContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isSetupParam = searchParams.get('setup') === '1';
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [needsProfileSetup, setNeedsProfileSetup] = useState(false);
 
   const [profilePic, setProfilePic] = useState<string | null>(null);
   const [userId, setUserId] = useState<string>('');
@@ -150,6 +153,7 @@ export default function PosterProfilePage() {
         setValue('additionalPhone', user.additionalPhone || '');
         setProfilePic(user.profilePicUrl || null);
         setUserId(user.id || '');
+        setNeedsProfileSetup(isSetupParam || !user.name);
 
         if (result.stats) {
           setStats(result.stats);
@@ -162,7 +166,7 @@ export default function PosterProfilePage() {
     }
 
     loadProfile();
-  }, [setValue]);
+  }, [isSetupParam, setValue]);
 
   // Handle image conversion to base64 and upload
   const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -212,7 +216,7 @@ export default function PosterProfilePage() {
 
     // Format empty strings as nulls
     const formattedData = {
-      name: data.name || null,
+      name: data.name.trim(),
       email: data.email || null,
       location: data.location || null,
       additionalPhone: data.additionalPhone || null,
@@ -227,6 +231,12 @@ export default function PosterProfilePage() {
 
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || 'Failed to update profile settings.');
+
+      if (needsProfileSetup) {
+        setSuccessMsg('Profile completed! Redirecting to Dashboard...');
+        window.location.assign('/poster/dashboard');
+        return;
+      }
 
       setSuccessMsg('Profile settings updated successfully!');
       router.refresh();
@@ -255,6 +265,18 @@ export default function PosterProfilePage() {
         </h1>
         <p className="text-slate-500 mt-1">Configure your personal information, avatar, and review job history statistics</p>
       </div>
+
+      {needsProfileSetup && (
+        <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl text-amber-900 flex items-start gap-3">
+          <AlertCircle className="text-amber-600 shrink-0 mt-0.5" size={20} />
+          <div>
+            <p className="font-bold text-sm">Complete Your Profile to Continue</p>
+            <p className="text-xs text-amber-800 mt-0.5">
+              Please enter your Full Name and click Save Settings below to unlock Dashboard, Post a Task, and My Tasks.
+            </p>
+          </div>
+        </div>
+      )}
 
       {errorMsg && (
         <div className="bg-red-50 border border-red-100 p-4 rounded-xl text-red-700 font-medium">
@@ -346,7 +368,7 @@ export default function PosterProfilePage() {
               {/* Full Name */}
               <div>
                 <label htmlFor="name" className="block text-sm font-semibold text-slate-700 mb-1">
-                  Full Name
+                  Full Name <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="name"
@@ -499,5 +521,19 @@ export default function PosterProfilePage() {
       </div>
 
     </div>
+  );
+}
+
+export default function PosterProfilePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex-grow flex items-center justify-center min-h-[500px]">
+          <Loader2 className="animate-spin text-accent" size={32} />
+        </div>
+      }
+    >
+      <PosterProfileContent />
+    </Suspense>
   );
 }
